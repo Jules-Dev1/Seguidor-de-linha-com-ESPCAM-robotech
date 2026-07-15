@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Seguidor de Linha - IFES Robotech</title>
+    <style>
+        :root { 
+            --primary: #2c3e50; 
+            --accent: #27ae60; 
+            --danger: #e74c3c; 
+            --warning: #f39c12;
+            --bg-panel: rgba(255,255,255,0.05);
+            --text-main: #ecf0f1;
+            --text-dim: #95a5a6;
+        }
+        
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #121212; 
+            color: var(--text-main);
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+        
+        /* ── Sidebar (Controles) ── */
+        .sidebar { 
+            width: 380px; 
+            background: #1e1e1e; 
+            border-right: 1px solid #333;
+            height: 100vh; 
+            padding: 15px; 
+            overflow-y: auto; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 15px; 
+            box-shadow: 2px 0 15px rgba(0,0,0,0.5); 
+            z-index: 10; 
+            box-sizing: border-box;
+        }
+        
+        /* ── Área Principal (Vídeo) ── */
+        .main-content { 
+            flex: 1; 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            background: radial-gradient(circle at center, #2a2a2a 0%, #121212 100%);
+        }
+        
+        .card { 
+            background: var(--bg-panel); 
+            padding: 15px; 
+            border-radius: 8px; 
+            border: 1px solid #333; 
+        }
+        
+        h2 { margin: 0 0 5px 0; color: var(--accent); font-weight: 600; text-align: center; }
+        h3 { margin: 0 0 12px 0; border-bottom: 1px solid #444; padding-bottom: 5px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #ccc;}
+        h4 { margin: 0 0 15px 0; color: var(--text-dim); font-size: 13px; font-weight: normal; text-align: center; }
+
+        /* ── Indicadores de Status (LEDs) ── */
+        .status-container { display: flex; justify-content: space-around; margin-bottom: 10px; }
+        .status-badge { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: bold; }
+        .led { width: 12px; height: 12px; border-radius: 50%; background: #555; box-shadow: inset 0 0 4px rgba(0,0,0,0.5); }
+        .led.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+        .led.off { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+        
+        /* ── Vídeo ── */
+        .video-box { 
+            background: #000; 
+            border: 2px solid #444; 
+            border-radius: 8px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8); 
+            overflow: hidden; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 640px;
+            min-height: 480px;
+        }
+        #video-feed { 
+            width: 100%; 
+            height: auto;
+            transform: scale(1.5); /* Amplia a imagem 320x240 para ficar melhor na tela */
+            transform-origin: center center;
+            image-rendering: crisp-edges; /* Mantém a nitidez */
+        }
+        
+        /* ── Botões ── */
+        button { 
+            cursor: pointer; 
+            border: none; 
+            border-radius: 4px; 
+            transition: all 0.2s; 
+            font-weight: bold; 
+            font-size: 12px; 
+            text-transform: uppercase;
+            padding: 10px;
+            color: white;
+        }
+        button:hover { filter: brightness(1.1); transform: translateY(-1px); }
+        button:active { transform: translateY(1px); }
+        .btn-connect { background: #3498db; width: 100%; margin-bottom: 5px; }
+        .btn-start { background: var(--accent); width: 100%; font-size: 14px; padding: 12px; margin-top: 5px; }
+        .btn-stop { background: var(--danger); width: 100%; font-size: 14px; padding: 12px; margin-top: 5px; }
+        
+        /* ── Sliders e Inputs ── */
+        .control-group { margin-bottom: 12px; }
+        .control-header { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim); margin-bottom: 4px; }
+        .control-val { font-weight: bold; color: var(--accent); }
+        
+        input[type=range] { 
+            width: 100%; 
+            accent-color: var(--accent); 
+            height: 6px;
+            background: #444;
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+        }
+        
+        .input-row { display: flex; gap: 10px; }
+        .input-box { flex: 1; display: flex; flex-direction: column; }
+        .input-box label { font-size: 11px; color: var(--text-dim); margin-bottom: 3px; }
+        input[type=number] { 
+            background: #222; border: 1px solid #444; color: white; 
+            padding: 6px; border-radius: 4px; font-family: monospace;
+            width: 100%; box-sizing: border-box;
+        }
+        input[type=number]:focus { border-color: var(--accent); outline: none; }
+        
+        /* ── D-Pad Manual ── */
+        .d-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; width: 140px; margin: 10px auto; }
+        .btn-pad { background: #333; color: white; padding: 12px 0; font-size: 16px; border-radius: 6px; }
+        .btn-pad:hover { background: #444; }
+        .btn-pad.stop { background: var(--danger); }
+        .btn-pad.stop:hover { background: #c0392b; }
+        
+        /* ── Telemetria ── */
+        .data-panel { font-family: 'Consolas', monospace; font-size: 12px; }
+        .data-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #333; }
+        .data-row:last-child { border-bottom: none; }
+        .data-label { color: var(--text-dim); }
+        .data-value { font-weight: bold; color: #fff; }
+        .val-ok { color: var(--accent); }
+        .val-warn { color: var(--warning); }
+        .val-err { color: var(--danger); animation: blink 1s infinite; }
+        
+        @keyframes blink { 50% { opacity: 0.5; } }
+        
+        /* Toast Notification */
+        #toast {
+            position: fixed; top: 20px; right: 20px;
+            background: #333; color: white; padding: 12px 20px;
+            border-radius: 4px; border-left: 4px solid var(--accent);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transform: translateX(120%); transition: transform 0.3s;
+            z-index: 1000; font-size: 13px;
+        }
+        #toast.show { transform: translateX(0); }
+        #toast.error { border-left-color: var(--danger); }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div>
+        <h2>IFES Robotech</h2>
+        <h4>Seguidor de Linha (Visão Computacional)</h4>
+    </div>
+
+    <!-- STATUS DE CONEXÃO -->
+    <div class="card">
+        <h3>📡 Conexão UDP</h3>
+        <div class="status-container">
+            <div class="status-badge">
+                <div id="led-cam" class="led"></div> ESP-CAM
+            </div>
+            <div class="status-badge">
+                <div id="led-motor" class="led"></div> MOTOR
+            </div>
+        </div>
+        <div style="font-size: 11px; color: #888; text-align: center; margin-bottom: 10px;">
+            <span id="ip-cam">Aguardando câmera...</span><br>
+            <span id="ip-motor">Aguardando motor...</span>
+        </div>
+        <button class="btn-connect" onclick="connectDevices()">🔌 Conectar Dispositivos</button>
+        <button onclick="disconnectDevices()" style="background: #555; width: 100%;">Desconectar</button>
+    </div>
+
+    <!-- CALIBRAÇÃO DO ALGORITMO -->
+    <div class="card">
+        <h3>🎛️ Calibração (Tempo Real)</h3>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <span>Threshold (Binarização)</span>
+                <span class="control-val" id="val-thresh">80</span>
+            </div>
+            <input type="range" id="slider-thresh" min="0" max="255" value="80" oninput="updateParams()">
+        </div>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <span>Velocidade Base Motores</span>
+                <span class="control-val" id="val-speed">40</span>
+            </div>
+            <input type="range" id="slider-speed" min="0" max="100" value="40" oninput="updateParams()">
+        </div>
+        
+        <div class="control-group">
+            <div class="control-header">
+                <span>Região de Interesse (ROI - Topo)</span>
+                <span class="control-val" id="val-roi">20%</span>
+            </div>
+            <input type="range" id="slider-roi" min="0" max="80" value="20" oninput="updateParams()">
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <span>Região de Interesse (ROI - Base)</span>
+                <span class="control-val" id="val-roi-bottom">0%</span>
+            </div>
+            <input type="range" id="slider-roi-bottom" min="0" max="80" value="0" oninput="updateParams()">
+        </div>
+        
+        <div class="control-group" style="display: flex; align-items: center; gap: 8px; margin-bottom: 15px; margin-top: 5px;">
+            <input type="checkbox" id="check-invert" style="width: 16px; height: 16px; cursor: pointer;" onchange="updateParams()">
+            <label for="check-invert" style="font-size: 13px; color: var(--text-main); cursor: pointer;">
+                Inverter Câmera (Foge da linha)
+            </label>
+        </div>
+        
+        <div class="input-row">
+            <div class="input-box">
+                <label>Ganho Proporcional (KP)</label>
+                <input type="number" id="input-kp" value="0.35" step="0.05" onchange="updateParams()">
+            </div>
+            <div class="input-box">
+                <label>Ganho Derivativo (KD)</label>
+                <input type="number" id="input-kd" value="0.50" step="0.05" onchange="updateParams()">
+            </div>
+        </div>
+    </div>
+
+    <!-- TELEMETRIA -->
+    <div class="card">
+        <h3>📊 Telemetria</h3>
+        <div class="data-panel">
+            <div class="data-row">
+                <span class="data-label">Status Sistema:</span>
+                <span id="tel-status" class="data-value">Aguardando</span>
+            </div>
+            <div class="data-row">
+                <span class="data-label">Linha Detectada:</span>
+                <span id="tel-line" class="data-value val-err">NÃO</span>
+            </div>
+            <div class="data-row">
+                <span class="data-label">Erro Atual (px):</span>
+                <span id="tel-erro" class="data-value">0</span>
+            </div>
+            <div class="data-row">
+                <span class="data-label">Vel. Motores (E | D):</span>
+                <span class="data-value"><span id="tel-mote">0</span> | <span id="tel-motd">0</span></span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- CONTROLE MANUAL -->
+    <div class="card">
+        <h3>🎮 Controle Manual (Teste)</h3>
+        <div class="d-pad">
+            <div></div>
+            <button class="btn-pad" onmousedown="manualCmd('forward')" onmouseup="manualCmd('stop')">▲</button>
+            <div></div>
+            <button class="btn-pad" onmousedown="manualCmd('left')" onmouseup="manualCmd('stop')">◀</button>
+            <button class="btn-pad stop" onclick="manualCmd('stop')">■</button>
+            <button class="btn-pad" onmousedown="manualCmd('right')" onmouseup="manualCmd('stop')">▶</button>
+            <div></div>
+            <button class="btn-pad" onmousedown="manualCmd('backward')" onmouseup="manualCmd('stop')">▼</button>
+            <div></div>
+        </div>
+        <div style="text-align: center; font-size: 11px; color: #888; margin-top: 5px;">
+            (Clique e segure para mover)
+        </div>
+    </div>
+
+    <button id="btn-start" class="btn-start" onclick="startFollowing()">▶ INICIAR SEGUIDOR</button>
+    <button id="btn-stop" class="btn-stop" onclick="stopFollowing()" style="display: none;">🛑 PARAR SEGUIDOR</button>
+
+</div>
+
+<div class="main-content">
+    <div class="video-box">
+        <img id="video-feed" src="" alt="Aguardando conexão com a câmera..." style="display: none;">
+        <div id="video-placeholder" style="color: #666; font-style: italic;">
+            Vídeo não iniciado. Conecte os dispositivos primeiro.
+        </div>
+    </div>
+</div>
+
+<div id="toast">Mensagem de teste</div>
+
+<script>
+    // --- Elementos UI ---
+    const ui = {
+        ledCam: document.getElementById('led-cam'),
+        ledMotor: document.getElementById('led-motor'),
+        ipCam: document.getElementById('ip-cam'),
+        ipMotor: document.getElementById('ip-motor'),
+        
+        valThresh: document.getElementById('val-thresh'),
+        sliderThresh: document.getElementById('slider-thresh'),
+        valSpeed: document.getElementById('val-speed'),
+        sliderSpeed: document.getElementById('slider-speed'),
+        valRoi: document.getElementById('val-roi'),
+        sliderRoi: document.getElementById('slider-roi'),
+        valRoiBottom: document.getElementById('val-roi-bottom'),
+        sliderRoiBottom: document.getElementById('slider-roi-bottom'),
+        checkInvert: document.getElementById('check-invert'),
+        inputKp: document.getElementById('input-kp'),
+        inputKd: document.getElementById('input-kd'),
+        
+        telStatus: document.getElementById('tel-status'),
+        telLine: document.getElementById('tel-line'),
+        telErro: document.getElementById('tel-erro'),
+        telMotE: document.getElementById('tel-mote'),
+        telMotD: document.getElementById('tel-motd'),
+        
+        videoFeed: document.getElementById('video-feed'),
+        videoPlaceholder: document.getElementById('video-placeholder'),
+        
+        btnStart: document.getElementById('btn-start'),
+        btnStop: document.getElementById('btn-stop')
+    };
+
+    let paramsTimeout = null;
+
+    // --- Toast Notification ---
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.className = isError ? 'error show' : 'show';
+        setTimeout(() => toast.className = toast.className.replace('show', ''), 3000);
+    }
+
+    // --- Comunicação com Backend ---
+    async function apiPost(endpoint, data = {}) {
+        try {
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            return await res.json();
+        } catch (e) {
+            console.error(`Erro no POST para ${endpoint}:`, e);
+            return { status: 'error', message: 'Falha de comunicação com o servidor local' };
+        }
+    }
+
+    // --- Atualização Periódica de Status (Polling) ---
+    async function pollStatus() {
+        try {
+            const res = await fetch('/api/status');
+            const data = await res.json();
+            
+            // LEDs de Descoberta UDP
+            ui.ledCam.className = data.cam_ip ? 'led on' : 'led off';
+            ui.ipCam.textContent = data.cam_ip ? `CAM: ${data.cam_ip}` : 'Aguardando câmera...';
+            
+            ui.ledMotor.className = data.motor_ip ? 'led on' : 'led off';
+            ui.ipMotor.textContent = data.motor_ip ? `MOT: ${data.motor_ip}` : 'Aguardando motor...';
+            
+            // Telemetria do Seguidor
+            if (data.is_following) {
+                ui.telStatus.textContent = "SEGUINDO LINHA";
+                ui.telStatus.className = "data-value val-ok";
+                ui.btnStart.style.display = 'none';
+                ui.btnStop.style.display = 'block';
+            } else {
+                ui.telStatus.textContent = data.is_streaming ? "PRONTO" : "AGUARDANDO";
+                ui.telStatus.className = "data-value";
+                ui.btnStart.style.display = 'block';
+                ui.btnStop.style.display = 'none';
+            }
+            
+            ui.telLine.textContent = data.line_detected ? "SIM" : "NÃO";
+            ui.telLine.className = data.line_detected ? "data-value val-ok" : "data-value val-err";
+            
+            // Sincroniza checkbox caso atualizado pelo servidor
+            if (document.activeElement !== ui.checkInvert) {
+                ui.checkInvert.checked = data.invert_steering;
+            }
+            
+            ui.telErro.textContent = data.erro > 0 ? `+${data.erro}` : data.erro;
+            ui.telMotE.textContent = data.speed_e;
+            ui.telMotD.textContent = data.speed_d;
+            
+            // Atualiza vídeo se conectou
+            if (data.is_streaming && ui.videoFeed.style.display === 'none') {
+                ui.videoPlaceholder.style.display = 'none';
+                ui.videoFeed.src = "/video_feed?" + new Date().getTime();
+                ui.videoFeed.style.display = 'block';
+            } else if (!data.is_streaming && ui.videoFeed.style.display === 'block') {
+                ui.videoPlaceholder.style.display = 'block';
+                ui.videoFeed.style.display = 'none';
+                ui.videoFeed.src = "";
+            }
+
+        } catch (e) {
+            console.error("Erro no polling de status:", e);
+        }
+    }
+    
+    // Roda a cada 200ms
+    setInterval(pollStatus, 200);
+
+    // --- Ações ---
+    async function connectDevices() {
+        showToast("Tentando conectar...");
+        const res = await apiPost('/api/connect');
+        if (res.status === 'success' || res.status === 'partial') {
+            showToast(res.message, res.status === 'partial');
+        } else {
+            showToast(res.message, true);
+        }
+    }
+
+    async function disconnectDevices() {
+        const res = await apiPost('/api/disconnect');
+        showToast(res.message);
+    }
+
+    async function startFollowing() {
+        const res = await apiPost('/api/start');
+        if (res.status === 'success') {
+            showToast("Seguidor ativado!");
+        } else {
+            showToast(res.message, true);
+        }
+    }
+
+    async function stopFollowing() {
+        const res = await apiPost('/api/stop');
+        showToast("Seguidor parado.");
+    }
+
+    function manualCmd(cmd) {
+        // Envia o comando para a API manual
+        apiPost('/api/manual', { command: cmd });
+    }
+
+    // --- Sincronização de Parâmetros ---
+    function updateParams() {
+        // Atualiza labels na UI instantaneamente
+        ui.valThresh.textContent = ui.sliderThresh.value;
+        ui.valSpeed.textContent = ui.sliderSpeed.value;
+        ui.valRoi.textContent = ui.sliderRoi.value + '%';
+        ui.valRoiBottom.textContent = ui.sliderRoiBottom.value + '%';
+        
+        // Sincroniza a velocidade manual também
+        apiPost('/api/set_speed', { speed: ui.sliderSpeed.value });
+
+        // Debounce para não floodar o servidor Flask ao arrastar o slider
+        if (paramsTimeout) clearTimeout(paramsTimeout);
+        
+        paramsTimeout = setTimeout(() => {
+            const data = {
+                threshold: parseInt(ui.sliderThresh.value),
+                base_speed: parseInt(ui.sliderSpeed.value),
+                roi_top: parseInt(ui.sliderRoi.value) / 100.0,
+                roi_bottom: parseInt(ui.sliderRoiBottom.value) / 100.0,
+                kp: parseFloat(ui.inputKp.value),
+                kd: parseFloat(ui.inputKd.value),
+                invert_steering: ui.checkInvert.checked
+            };
+            
+            apiPost('/api/params', data);
+        }, 100);
+    }
+</script>
+
+</body>
+</html>
